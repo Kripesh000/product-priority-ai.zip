@@ -5,5 +5,5 @@ scipy
 matplotlib
 streamlit
 shap
-matplotlib
-streamlit
+transformers
+torch

@@ -4,105 +4,74 @@ An explainable AI framework for product feature prioritization using customer
 feedback, product analytics, and business objectives. Senior Seminar
 (CSCI 411-412) project, Fisk University.
 
-## Status: in progress (Progress Report 2 / Weeks 5-6)
+## Status: Week 7 / Midterm
 
-## What's implemented
+## What's implemented AND verified in this sandbox (no network access)
 
-- `src/preprocessing/clean.py` - load and clean raw feedback text
-- `src/nlp/theming.py` - TF-IDF + KMeans clustering into candidate themes
-- `src/nlp/sentiment.py` - lexicon-based baseline sentiment scorer (placeholder,
-  see Limitations)
+- `src/preprocessing/clean.py` - load/clean raw feedback text
+- `src/preprocessing/kaggle_adapter.py` - column-mapping for two real Kaggle
+  review-dataset schemas (Datafiniti Amazon reviews, Kaggle Amazon Fine Food
+  Reviews), with schema detection and validation
+- `src/nlp/theming.py` - TF-IDF + KMeans clustering
+- `src/nlp/sentiment.py` - lexicon baseline + `TransformerSentimentScorer`
+  wrapper (falls back to the lexicon when `transformers`/`torch` aren't
+  installed, which is the case in this sandbox)
 - `src/persistence/db.py` + `ingest.py` - idempotent ETL into a normalized
-  SQLite schema (`raw_feedback`, `scoring_runs`, `clusters`,
-  `feature_candidates`, `scores`, `explanations`)
+  SQLite schema; `run_demo.py` now actually writes into `clusters`,
+  `feature_candidates`, and `scores` (previously these tables existed but
+  nothing wrote to them -- fixed this week)
 - `src/scoring/rice.py`, `weighted.py` - traditional scoring methods
-- `src/scoring/ai_scorer.py` - linear regression AI scorer trained on a small,
-  self-labeled reference set (placeholder, see Limitations)
-- `src/scoring/hybrid.py` - calibrated blend of Weighted + AI scores
-- `src/scoring/correlation.py` - 4-way Spearman rank correlation + top-K
-  disagreement diagnostics
-- `src/explain/explainer.py` - exact-term decomposition for RICE/Weighted/
-  Hybrid, leave-one-out perturbation attribution for the AI scorer, and
-  representative-quote extraction
-- `run_demo.py` - runs the full pipeline end-to-end
-- `tests/` - 25 passing unit tests (`unittest`, stdlib only)
+- `src/scoring/ai_scorer.py` - LinearRegression AI scorer, now trained on 5
+  real self-labeled examples + 25 deterministic synthetic weak-supervision
+  examples (up from 5 total), which fixes the sign-instability problem
+  flagged in Progress Report 2 -- verified by a direct regression test
+  (`test_coefficient_signs_are_sane_with_expanded_training_set`)
+- `src/scoring/hybrid.py` - calibrated Weighted/AI blend
+- `src/scoring/correlation.py` - 4-way Spearman rank correlation + disagreement
+- `src/explain/explainer.py` - exact-term decomposition (RICE/Weighted/Hybrid),
+  perturbation attribution (AI), and an optional `shap.LinearExplainer` path
+  that falls back to perturbation when `shap` isn't installed
+- `run_demo.py` - fixed a corrupted/duplicated tail that was causing the
+  script to print its output twice on a single run
+- `tests/` - **53 passing tests** (up from 25), `pytest -v`
 
-## What's simulated / not yet real (disclosed, not hidden)
+## What's implemented but NOT verified running (no network in this sandbox)
 
-- `data/sample/sample_feedback.csv` is still a 20-row hand-written placeholder.
-  The real dataset (e.g. Kaggle's Consumer Reviews of Amazon Products) has not
-  been downloaded — this dev sandbox has no network access.
-- Sentiment scoring is still the lexicon baseline, not a pretrained
-  transformer (same network constraint; swapping the model in is a one-file
-  change, see Next Steps).
-- The AI scorer's training labels (`REFERENCE_LABELS` in `ai_scorer.py`) are
-  self-assigned approximations of PM judgment, not from a real user study —
-  and with only 5 labeled examples against 4 input features, the fitted
-  regression is close to an exact fit and its coefficients are unstable (see
-  Challenges in Progress Report 2).
-- The AI scorer's explanations use leave-one-out perturbation, not real SHAP
-  — the `shap` package could not be installed in this sandbox (no network).
-- No Streamlit dashboard yet (`streamlit` could not be installed either);
-  this remains a Next Steps milestone.
-## Status: in progress (early build)
+- `TransformerSentimentScorer`'s real transformer path (only the fallback
+  path has actually executed here)
+- `explain_ai_shap` (only the ImportError-fallback path has actually
+  executed here)
+- `streamlit_app.py` - written, syntax-checked, but never actually run
+  (streamlit isn't installed in this sandbox)
+- `.github/workflows/tests.yml` - valid YAML, but no GitHub Actions run has
+  actually happened yet (that requires pushing to GitHub)
 
-This repository currently contains the **data preprocessing, theme
-extraction, baseline sentiment scoring, and both traditional scoring
-methods (RICE and Weighted Scoring)**, running end-to-end on a small
-placeholder feedback sample. It does **not** yet include the real dataset,
-a pretrained NLP model, the AI-based/hybrid scoring method, or the
-dashboard — those are the next steps (see below).
+## What's still simulated / placeholder
 
-## What's implemented
-
-- `src/preprocessing/clean.py` — loads and cleans raw feedback text
-- `src/nlp/theming.py` — TF-IDF + KMeans clustering to group feedback into
-  candidate feature themes
-- `src/nlp/sentiment.py` — lexicon-based baseline sentiment scorer
-  (placeholder until a pretrained transformer model is integrated)
-- `src/scoring/rice.py` — RICE scoring formula
-- `src/scoring/weighted.py` — weighted-scoring formula
-- `run_demo.py` — runs the full pipeline end-to-end on `data/sample/sample_feedback.csv`
-- `tests/` — unit tests (9 passing) using Python's built-in `unittest`
-
-## What's simulated (not yet real)
-
-- `data/sample/sample_feedback.csv` is a **hand-written 20-row placeholder**
-  used to build and test the pipeline. The real dataset (a public product-review
-  dataset such as Kaggle's Consumer Reviews of Amazon Products) has not been
-  downloaded yet.
-- Business-impact, effort, and confidence values in `run_demo.py` are
-  **simulated placeholders**, not real business input, as disclosed in the
-  project proposal.
-- Sentiment scoring is a small hand-built word list, not yet a pretrained
-  model.
+- `data/sample/sample_feedback.csv` is still the 20-row hand-written sample.
+  The Kaggle adapter is ready, but no real dataset has been downloaded and
+  run through it yet.
+- Business-impact, effort, and the AI scorer's synthetic training labels are
+  disclosed placeholders, not real data.
 
 ## Setup
 
 ```bash
 pip install -r requirements.txt
-python ingest.py        # idempotent ETL into SQLite
-python run_demo.py       # full pipeline + 4-way scoring + explanations
-python -m unittest discover -s tests -v   # 25 tests
+python ingest.py
 python run_demo.py
-python -m unittest discover -s tests -v
+pytest -v                         # 53 tests
+streamlit run streamlit_app.py    # untested in this sandbox -- try it and report back
 ```
 
 ## Next steps
 
-1. Download the real public feedback dataset and replace the placeholder CSV.
-2. Replace the lexicon sentiment baseline with a pretrained transformer
-   (`distilbert-base-uncased-finetuned-sst-2-english` or
-   `cardiffnlp/twitter-roberta-base-sentiment-latest`), benchmarked against
-   the current baseline.
-3. Expand the AI scorer's reference-label set well beyond 5 examples to fix
-   the near-exact-fit / unstable-coefficient issue.
-4. Swap perturbation attribution for real SHAP once installable.
-5. Build the Streamlit dashboard (`app.py`) reading from SQLite, with
-   Hybrid/Weighted alpha sliders and per-feature explanation drill-down.
-1. Download and integrate the real public feedback dataset.
-2. Replace the lexicon sentiment baseline with a pretrained transformer model.
-3. Implement the AI-based scoring method (combining NLP signals + business
-   inputs) and the explanation generator.
-4. Implement the hybrid scoring method.
-5. Build the Streamlit dashboard.
+1. Download a real Kaggle dataset and run it through `kaggle_adapter.py` end-to-end.
+2. Install `transformers`/`torch` on a machine with internet and verify the
+   real sentiment-model path (not just its fallback).
+3. Install `shap` and verify `explain_ai_shap` actually runs and produces
+   sane attributions.
+4. Run `streamlit run streamlit_app.py` for the first time and fix whatever
+   that surfaces.
+5. Wire up GitHub Actions by pushing `.github/workflows/tests.yml` and
+   confirming a real CI run goes green.

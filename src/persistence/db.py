@@ -100,6 +100,61 @@ def start_run(db_path: str, notes: str = "") -> int:
         return cur.lastrowid
 
 
+def persist_clusters(db_path: str, run_id: int, themes_df) -> None:
+    """Write one row per theme (clusters table) for this run."""
+    with connect(db_path) as conn:
+        for _, row in themes_df.iterrows():
+            conn.execute(
+                "INSERT OR REPLACE INTO clusters (theme_id, run_id, size, top_keywords, avg_sentiment) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (int(row["theme_id"]), run_id, int(row["size"]), row.get("top_keywords", ""),
+                 float(row.get("avg_sentiment", 0.0))),
+            )
+
+
+def persist_feature_candidates(db_path: str, run_id: int, features_df) -> dict:
+    """
+    Write one row per candidate feature (feature_candidates table) for this
+    run. Returns a {theme_id: feature_id} map so callers can then write
+    scores/explanations rows against the right feature_id.
+    """
+    theme_to_feature_id = {}
+    cols = ["reach", "impact", "confidence", "effort", "affected_users", "business_impact", "sentiment_severity"]
+    with connect(db_path) as conn:
+        for _, row in features_df.iterrows():
+            values = [float(row[c]) if c in row and pd_notna(row[c]) else None for c in cols]
+            cur = conn.execute(
+                "INSERT OR REPLACE INTO feature_candidates "
+                "(theme_id, run_id, reach, impact, confidence, effort, affected_users, business_impact, sentiment_severity) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (int(row["theme_id"]), run_id, *values),
+            )
+            theme_to_feature_id[int(row["theme_id"])] = cur.lastrowid
+    return theme_to_feature_id
+
+
+def pd_notna(value) -> bool:
+    # Local helper so this module doesn't need a hard pandas import just
+    # for one null check; works for plain floats/ints too.
+    try:
+        return value == value  # NaN != NaN
+    except Exception:
+        return value is not None
+
+
+def persist_scores(db_path: str, run_id: int, theme_to_feature_id: dict, method: str, scored_df, score_col: str, rank_col: str) -> None:
+    """Write one row per theme/method into the scores table."""
+    with connect(db_path) as conn:
+        for _, row in scored_df.iterrows():
+            feature_id = theme_to_feature_id.get(int(row["theme_id"]))
+            if feature_id is None:
+                continue
+            conn.execute(
+                "INSERT INTO scores (run_id, feature_id, method, score, rank) VALUES (?, ?, ?, ?, ?)",
+                (run_id, feature_id, method, float(row[score_col]), int(row[rank_col])),
+            )
+
+
 def upsert_raw_feedback(db_path: str, df) -> int:
     """Idempotent insert: re-running on the same CSV will not duplicate rows."""
     inserted = 0

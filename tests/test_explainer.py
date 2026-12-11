@@ -37,6 +37,31 @@ class TestExplainer(unittest.TestCase):
         themed = pd.DataFrame({"theme_id": [0], "clean_text": ["hello"]})
         self.assertEqual(explainer.representative_quote(themed, theme_id=99), "")
 
+    def test_shap_unavailable_in_this_sandbox(self):
+        # Documents the current environment constraint directly: this
+        # assertion is EXPECTED to flip to False once shap is installed
+        # (e.g. on a machine with network access), at which point
+        # test_explain_ai_falls_back_safely below should be revisited.
+        self.assertFalse(explainer._shap_available())
+
+    def test_explain_ai_falls_back_safely_when_shap_unavailable(self):
+        df = _sample_features()
+        model = train_ai_scorer(df)
+        # explain_ai() should transparently fall back to perturbation
+        # attribution here, since shap isn't installed in this sandbox.
+        result = explainer.explain_ai(df, model, row_idx=1)
+        expected = explainer.explain_ai_perturbation(df, model, row_idx=1)
+        self.assertEqual(result, expected)
+
+    def test_explain_ai_shap_raises_importerror_here(self):
+        # Direct evidence that the SHAP code path is unexercised in this
+        # sandbox -- calling it directly (bypassing the fallback) should
+        # raise ImportError, not silently succeed or silently no-op.
+        df = _sample_features()
+        model = train_ai_scorer(df)
+        with self.assertRaises(ImportError):
+            explainer.explain_ai_shap(df, model, row_idx=1)
+
 
 if __name__ == "__main__":
     unittest.main()
