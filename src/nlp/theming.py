@@ -11,11 +11,23 @@ from sklearn.cluster import KMeans
 
 
 def extract_themes(df: pd.DataFrame, n_clusters: int = 5, random_state: int = 42) -> pd.DataFrame:
+<<<<<<< HEAD
+=======
+    """
+    Cluster df['clean_text'] into n_clusters themes.
+    Returns df with an added 'theme_id' column and, separately, the top
+    keywords per theme for labeling.
+    """
+>>>>>>> origin/main
     df = df.copy()
     vectorizer = TfidfVectorizer(max_features=200, stop_words="english")
     X = vectorizer.fit_transform(df["clean_text"])
 
+<<<<<<< HEAD
     n_clusters = min(n_clusters, len(df))
+=======
+    n_clusters = min(n_clusters, len(df))  # can't have more clusters than rows
+>>>>>>> origin/main
     km = KMeans(n_clusters=n_clusters, random_state=random_state, n_init=10)
     df["theme_id"] = km.fit_predict(X)
 
@@ -30,6 +42,10 @@ def extract_themes(df: pd.DataFrame, n_clusters: int = 5, random_state: int = 42
 
 
 def summarize_themes(df: pd.DataFrame) -> pd.DataFrame:
+<<<<<<< HEAD
+=======
+    """Produce one row per theme: size (affected-user proxy) and top keywords."""
+>>>>>>> origin/main
     keywords = df.attrs.get("theme_keywords", {})
     rows: List[dict] = []
     for theme_id, group in df.groupby("theme_id"):
@@ -40,3 +56,17 @@ def summarize_themes(df: pd.DataFrame) -> pd.DataFrame:
             "example_review": group["clean_text"].iloc[0],
         })
     return pd.DataFrame(rows).sort_values("size", ascending=False).reset_index(drop=True)
+<<<<<<< HEAD
+=======
+
+
+if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, "src")
+    from preprocessing.clean import load_feedback, clean_feedback
+
+    raw = load_feedback("data/sample/sample_feedback.csv")
+    cleaned = clean_feedback(raw)
+    themed = extract_themes(cleaned, n_clusters=5)
+    print(summarize_themes(themed).to_string(index=False))
+>>>>>>> origin/main

@@ -4,6 +4,10 @@ import unittest
 import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+<<<<<<< HEAD
+=======
+
+>>>>>>> origin/main
 from scoring.rice import rice_score, score_features as rice_score_features
 from scoring.weighted import score_features as weighted_score_features
 
