@@ -4,7 +4,6 @@ An explainable AI framework for product feature prioritization using customer
 feedback, product analytics, and business objectives. Senior Seminar
 (CSCI 411-412) project, Fisk University.
 
-<<<<<<< HEAD
 ## Status: in progress (Progress Report 2 / Weeks 5-6)
 
 ## What's implemented
@@ -45,7 +44,6 @@ feedback, product analytics, and business objectives. Senior Seminar
   — the `shap` package could not be installed in this sandbox (no network).
 - No Streamlit dashboard yet (`streamlit` could not be installed either);
   this remains a Next Steps milestone.
-=======
 ## Status: in progress (early build)
 
 This repository currently contains the **data preprocessing, theme
@@ -78,25 +76,20 @@ dashboard — those are the next steps (see below).
   project proposal.
 - Sentiment scoring is a small hand-built word list, not yet a pretrained
   model.
->>>>>>> origin/main
 
 ## Setup
 
 ```bash
 pip install -r requirements.txt
-<<<<<<< HEAD
 python ingest.py        # idempotent ETL into SQLite
 python run_demo.py       # full pipeline + 4-way scoring + explanations
 python -m unittest discover -s tests -v   # 25 tests
-=======
 python run_demo.py
 python -m unittest discover -s tests -v
->>>>>>> origin/main
 ```
 
 ## Next steps
 
-<<<<<<< HEAD
 1. Download the real public feedback dataset and replace the placeholder CSV.
 2. Replace the lexicon sentiment baseline with a pretrained transformer
    (`distilbert-base-uncased-finetuned-sst-2-english` or
@@ -107,11 +100,9 @@ python -m unittest discover -s tests -v
 4. Swap perturbation attribution for real SHAP once installable.
 5. Build the Streamlit dashboard (`app.py`) reading from SQLite, with
    Hybrid/Weighted alpha sliders and per-feature explanation drill-down.
-=======
 1. Download and integrate the real public feedback dataset.
 2. Replace the lexicon sentiment baseline with a pretrained transformer model.
 3. Implement the AI-based scoring method (combining NLP signals + business
    inputs) and the explanation generator.
 4. Implement the hybrid scoring method.
 5. Build the Streamlit dashboard.
->>>>>>> origin/main

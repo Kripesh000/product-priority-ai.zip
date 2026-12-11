@@ -4,10 +4,7 @@ import unittest
 import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-<<<<<<< HEAD
-=======
 
->>>>>>> origin/main
 from preprocessing.clean import clean_text, clean_feedback
 
 
@@ -29,10 +26,7 @@ class TestCleanFeedback(unittest.TestCase):
             "review_text": ["Great app", "Great app!", ""],
         })
         cleaned = clean_feedback(df)
-<<<<<<< HEAD
-=======
         # "Great app" and "Great app!" normalize to the same clean_text
->>>>>>> origin/main
         self.assertEqual(len(cleaned), 1)
 
 

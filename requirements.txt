@@ -1,12 +1,9 @@
 pandas
 numpy
 scikit-learn
-<<<<<<< HEAD
 scipy
 matplotlib
 streamlit
 shap
-=======
 matplotlib
 streamlit
->>>>>>> origin/main
