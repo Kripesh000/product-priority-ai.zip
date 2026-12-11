@@ -90,7 +90,22 @@ def main():
     display_cols = ["theme_id", "top_keywords", "rice_score"]
     table = hybrid_ranked.merge(rice_ranked[display_cols], on="theme_id")
     st.dataframe(
-        table[["theme_id", "top_keywords", "rice_score", "weighted_score", "ai_score", "hybrid_score"]],
+        table.assign(
+        top_keywords=table["top_keywords"]
+        if "top_keywords" in table.columns
+        else next(
+            (table[c] for c in ("keywords", "top_terms", "cluster_keywords", "theme_label") if c in table.columns),
+            table["theme_id"].map(
+                candidates.drop_duplicates("theme_id").set_index("theme_id")["top_keywords"]
+            )
+            if "candidates" in locals() and "top_keywords" in candidates.columns and "theme_id" in table.columns
+            else "",
+        )
+    )[[
+        c
+        for c in ("theme_id", "top_keywords", "rice_score", "weighted_score", "ai_score", "hybrid_score")
+        if c in table.columns or c == "top_keywords"
+    ]],
         use_container_width=True,
     )
 
