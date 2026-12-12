@@ -95,10 +95,34 @@ def from_sealuzh_app_reviews(df: pd.DataFrame) -> pd.DataFrame:
     return out[NORMALIZED_COLUMNS]
 
 
+def from_chatgpt_app_reviews(df: pd.DataFrame) -> pd.DataFrame:
+    """Kaggle 'ChatGPT App Reviews' (date/title/review/rating) -> normalized schema."""
+    _require_columns(df, ["review", "rating"], "chatgpt_app_reviews")
+    titles = (
+        df["title"].fillna("").astype(str).str.strip()
+        if "title" in df.columns
+        else pd.Series("", index=df.index)
+    )
+    reviews = df["review"].fillna("").astype(str).str.strip()
+    combined_text = [
+        f"{t}: {r}" if t and r and t.lower() not in r.lower() else (r or t)
+        for t, r in zip(titles, reviews)
+    ]
+
+    out = pd.DataFrame()
+    out["review_id"] = df.index.astype(str)
+    out["review_text"] = combined_text
+    out["rating"] = pd.to_numeric(df["rating"], errors="coerce")
+    out["product_category"] = "chatgpt_app_reviews"
+    out["source"] = "chatgpt_app_reviews"
+    return out[NORMALIZED_COLUMNS]
+
+
 SCHEMA_MAP: Dict[str, Callable[[pd.DataFrame], pd.DataFrame]] = {
     "datafiniti_amazon": from_datafiniti_amazon,
     "kaggle_amazon_fine_food": from_kaggle_amazon_fine_food,
     "sealuzh_app_reviews": from_sealuzh_app_reviews,
+    "chatgpt_app_reviews": from_chatgpt_app_reviews,
 }
 
 
@@ -111,6 +135,8 @@ def detect_schema(df: pd.DataFrame) -> str:
         return "kaggle_amazon_fine_food"
     if {"id", "package_name", "review", "star"}.issubset(cols):
         return "sealuzh_app_reviews"
+    if {"review", "rating"}.issubset(cols):
+        return "chatgpt_app_reviews"
     raise SchemaValidationError(
         "Could not detect a known schema. Known schemas require "
         "{'reviews.text', 'reviews.rating'}, {'Id', 'Text', 'Score'}, or "

@@ -93,3 +93,20 @@ class TestKaggleAdapter(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_from_chatgpt_app_reviews_and_detect_schema():
+    raw = pd.DataFrame(
+        {
+            "date": ["2023-05-21 16:42:24", "2023-05-19 10:16:22"],
+            "title": ["Great UI", "Needs in-chat search"],
+            "review": ["Very helpful app", "Hard to find old messages in long chats"],
+            "rating": [5, 4],
+        }
+    )
+    mapped = map_dataframe(raw)
+    assert list(mapped.columns) == NORMALIZED_COLUMNS
+    assert len(mapped) == 2
+    assert mapped["source"].tolist() == ["chatgpt_app_reviews", "chatgpt_app_reviews"]
+    assert mapped["product_category"].tolist() == ["chatgpt_app_reviews", "chatgpt_app_reviews"]
+    assert "Great UI: Very helpful app" in mapped["review_text"].iloc[0]
