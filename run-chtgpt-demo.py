@@ -7,7 +7,7 @@ sys.path.insert(0, "src")
 from preprocessing.kaggle_adapter import map_dataframe
 import run_demo
 
-RAW_CSV = "data/kaggle/app_reviews.csv"
+RAW_CSV = "data/kaggle/chatgpt_reviews.csv"
 NORMALIZED_CSV = "data/kaggle/app_normalized.csv"
 DB_PATH = "data/app_run.db"
 
