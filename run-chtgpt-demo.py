@@ -14,7 +14,7 @@ DB_PATH = "data/app_run.db"
 
 def main():
     raw = pd.read_csv(RAW_CSV)
-    mapped = map_dataframe(raw, source="app_app_reviews")
+    mapped = map_dataframe(raw, source="chatgpt_app_reviews")
     mapped.to_csv(NORMALIZED_CSV, index=False)
     print(f"[kaggle_adapter] normalized {len(mapped)} rows -> {NORMALIZED_CSV}\n")
 
