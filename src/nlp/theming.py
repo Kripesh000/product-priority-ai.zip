@@ -20,7 +20,6 @@ def extract_themes(df: pd.DataFrame, n_clusters: int = 5, random_state: int = 42
     vectorizer = TfidfVectorizer(max_features=200, stop_words="english")
     X = vectorizer.fit_transform(df["clean_text"])
 
-    n_clusters = min(n_clusters, len(df))
     n_clusters = min(n_clusters, len(df))  # can't have more clusters than rows
     km = KMeans(n_clusters=n_clusters, random_state=random_state, n_init=10)
     df["theme_id"] = km.fit_predict(X)

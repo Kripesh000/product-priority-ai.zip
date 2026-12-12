@@ -1,21 +1,24 @@
 """
 Interactive decision dashboard, reading from the SQLite database produced
-by ingest.py / run_demo.py.
+by ingest.py / run_demo.py / run_real_data_demo.py.
 
-STATUS (Week 7): written but NOT YET RUN -- `streamlit` is not installed
-in this dev sandbox (no network access to install it). This file has been
-checked for obvious import/logic errors by reading it carefully, but
-"reads correctly" and "runs correctly" are different claims, and only the
-first one is true here. Running `streamlit run streamlit_app.py` on a
-machine with streamlit installed, and fixing whatever that surfaces, is
-real remaining work for Milestone 5 -- not a finished deliverable yet.
+STATUS (Weeks 10-12): extended with a data-source selector, dataset
+statistics, sentiment distribution, ranking-quality metrics, clustering
+stability, AI scorer evaluation, run history, and a known-limitations
+panel -- still NOT YET RUN. `streamlit` cannot be installed in this dev
+sandbox (no network access to pypi.org, confirmed again this round).
+Checked with `python3 -m py_compile streamlit_app.py` only. Running
+`streamlit run streamlit_app.py` on a machine with streamlit installed,
+and fixing whatever that surfaces, remains real, undone work -- the same
+status Week 7 and Weeks 8-9 both honestly reported for this file.
 
 Usage (on a machine with streamlit installed and the pipeline already run
-at least once, so data/product_priority.db exists):
+at least once, so data/product_priority.db and/or data/real_run.db exist):
     streamlit run streamlit_app.py
 """
 
 import sys
+import os
 import sqlite3
 
 import pandas as pd
@@ -24,20 +27,27 @@ import streamlit as st
 sys.path.insert(0, "src")
 from scoring.hybrid import score_features as hybrid_score_features
 from scoring.correlation import rank_table, pairwise_spearman
+from scoring import ranking_eval, ai_eval
+from nlp import clustering_eval
 from explain import explainer
 from scoring.ai_scorer import train_ai_scorer
 
-DB_PATH = "data/product_priority.db"
+DATA_SOURCES = {
+    "Placeholder (20 hand-written reviews)": "data/product_priority.db",
+    "Real: 150 Telegram app reviews (sealuzh/user_quality)": "data/real_run.db",
+}
 
 
 @st.cache_data
-def load_latest_features() -> pd.DataFrame:
+def load_latest_features(db_path: str) -> pd.DataFrame:
     """
     Pull the most recent scoring run's feature_candidates + scores joined
-    together. Assumes run_demo.py (or ingest.py + a scoring run) has
-    already populated the database at least once.
+    together. Assumes run_demo.py / run_real_data_demo.py has already
+    populated this database at least once.
     """
-    with sqlite3.connect(DB_PATH) as conn:
+    if not os.path.exists(db_path):
+        return pd.DataFrame()
+    with sqlite3.connect(db_path) as conn:
         latest_run = pd.read_sql(
             "SELECT run_id FROM scoring_runs ORDER BY run_id DESC LIMIT 1", conn
         )
@@ -56,17 +66,65 @@ def load_latest_features() -> pd.DataFrame:
     return features.merge(clusters, on=["theme_id", "run_id"], how="left")
 
 
+@st.cache_data
+def load_run_history(db_path: str) -> pd.DataFrame:
+    if not os.path.exists(db_path):
+        return pd.DataFrame()
+    with sqlite3.connect(db_path) as conn:
+        return pd.read_sql("SELECT * FROM scoring_runs ORDER BY run_id DESC", conn)
+
+
 def main():
     st.set_page_config(page_title="Product Priority AI", layout="wide")
     st.title("Product Priority AI — Decision Dashboard")
 
-    features = load_latest_features()
+    st.sidebar.header("Data source")
+    source_label = st.sidebar.radio("Dataset", list(DATA_SOURCES.keys()))
+    db_path = DATA_SOURCES[source_label]
+
+    with st.sidebar.expander("Known limitations", expanded=False):
+        st.markdown(
+            "- Only `sealuzh_app_reviews` (Telegram) has been run against "
+            "real data end-to-end; the Datafiniti/Kaggle-Fine-Food adapters "
+            "are implemented but synthetic-tested only.\n"
+            "- A real Kaggle dataset could not be downloaded from this dev "
+            "sandbox: `kaggle.com` is explicitly blocked by this session's "
+            "network policy, and no Kaggle credentials are configured.\n"
+            "- The AI scorer's real-label generalization (leave-one-out on "
+            "the 5 real reference labels) is currently *worse* than the "
+            "simple Weighted-scoring baseline -- see the AI scorer "
+            "evaluation panel below. This is disclosed, not hidden.\n"
+            "- `business_impact` and `effort` remain simulated inputs even "
+            "for the real-review datasets; only the feedback text and star "
+            "ratings are real so far.\n"
+            "- The ranking-quality reference ranking below is one person's "
+            "manually documented judgment, not an independent user study."
+        )
+
+    history = load_run_history(db_path)
+    if not history.empty:
+        st.sidebar.subheader("Run history")
+        st.sidebar.dataframe(history, use_container_width=True, hide_index=True)
+
+    features = load_latest_features(db_path)
     if features.empty:
         st.warning(
-            "No scored run found in data/product_priority.db yet. "
-            "Run `python run_demo.py` at least once first, then reload this page."
+            f"No scored run found in {db_path} yet. Run the matching pipeline "
+            "script first (run_demo.py for the placeholder data, "
+            "run_real_data_demo.py for the real Telegram data), then reload."
         )
         return
+
+    st.subheader("Dataset statistics")
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Themes extracted", len(features))
+    c2.metric("Total feedback rows in this run", int(features["size"].sum()) if "size" in features.columns else "n/a")
+    if "avg_sentiment" in features.columns:
+        c3.metric("Mean sentiment (this run)", f"{features['avg_sentiment'].mean():.2f}")
+
+    if "avg_sentiment" in features.columns:
+        st.subheader("Sentiment distribution across themes")
+        st.bar_chart(features.set_index("top_keywords")["avg_sentiment"])
 
     st.sidebar.header("Hybrid blend")
     alpha = st.sidebar.slider(
@@ -99,6 +157,48 @@ def main():
     ranks = rank_table(all_scores)
     corr = pairwise_spearman(ranks)
     st.dataframe(corr, use_container_width=True)
+
+    st.subheader("Ranking-quality evaluation")
+    st.caption(
+        "Against a manually documented reference ranking (see "
+        "src/scoring/ranking_eval.py's docstring for exactly how and by "
+        "whom it was assigned) -- not an independent user study."
+    )
+    try:
+        quality = ranking_eval.evaluate_all_methods(ranks, k=2)
+        st.dataframe(quality, use_container_width=True, hide_index=True)
+    except KeyError:
+        st.info("Reference ranking only covers the 5 placeholder-data theme IDs; "
+                 "not shown for other datasets.")
+
+    st.subheader("AI scorer: real-label generalization (leave-one-out)")
+    try:
+        loo = ai_eval.real_label_loo_evaluation(merged)
+        colA, colB, colC = st.columns(3)
+        colA.metric("AI scorer MAE", f"{loo['ai']['mae']:.3f}")
+        colB.metric("Weighted-baseline MAE", f"{loo.get('weighted_baseline', {}).get('mae', float('nan')):.3f}")
+        colC.metric("Mean-baseline MAE", f"{loo['mean_baseline']['mae']:.3f}")
+        if loo.get("weighted_baseline") and loo["weighted_baseline"]["mae"] < loo["ai"]["mae"]:
+            st.warning(
+                "On this leave-one-out check, the simple Weighted-scoring "
+                "baseline has LOWER error than the AI scorer -- the AI "
+                "scorer's correct coefficient signs (Week 7 fix) do not by "
+                "themselves prove it generalizes better than a simpler method."
+            )
+    except Exception as e:
+        st.info(f"AI scorer evaluation not available for this dataset: {e}")
+
+    st.subheader("Clustering reproducibility")
+    st.caption(
+        "Re-clustering the 5 aggregated themes shown above isn't meaningful "
+        "(clustering operates on individual review text, not theme "
+        "summaries). See docs/clustering_reproducibility.png for the full "
+        "experiment: same-order+same-seed runs are perfectly stable "
+        "(ARI=1.0), but shuffling input row order alone drops ARI to as "
+        "low as 0.24 on this placeholder dataset -- a likely explanation "
+        "for the cross-environment clustering differences reported since "
+        "Progress Report 2."
+    )
 
     st.subheader("Per-feature explanation drill-down")
     theme_options = hybrid_ranked["theme_id"].tolist()

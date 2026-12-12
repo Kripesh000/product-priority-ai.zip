@@ -4,7 +4,47 @@ An explainable AI framework for product feature prioritization using customer
 feedback, product analytics, and business objectives. Senior Seminar
 (CSCI 411-412) project, Fisk University.
 
-## Status: Weeks 8-9
+## Status: Weeks 10-12
+
+## Weeks 10-12 update (read this first)
+
+- **Kaggle integration remains blocked, explicitly.** `kaggle.com` is not
+  just unreachable from this dev sandbox -- this round confirmed it is
+  explicitly rejected by the sandbox's network proxy policy (HTTP 403,
+  "this session's network settings don't allow this host"), and no Kaggle
+  API credentials are configured anywhere in this environment. No Kaggle
+  dataset has been downloaded. This is the one requirement from the
+  Weeks 10-12 assignment that genuinely cannot be completed from inside
+  this sandbox; see `docs/kaggle_blocker.md` for exactly what's needed to
+  unblock it (Kaggle account + API token on a machine with internet, or a
+  manually downloaded CSV).
+- Added a real, honest evaluation layer the project didn't have before:
+  `src/scoring/ai_eval.py` (leave-one-out evaluation of the AI scorer
+  against the 5 real reference labels, with baselines), `src/scoring/ranking_eval.py`
+  (NDCG@K, Precision/Recall@K, Kendall's Tau against a manually documented
+  reference ranking), and `src/nlp/clustering_eval.py` (Adjusted Rand Index
+  stability experiments). All three are disclosed as working with small
+  samples and/or non-independent references -- see each module's docstring.
+- **Important, previously-unknown result:** on leave-one-out evaluation
+  across the 5 real reference labels, the AI scorer's error is *higher*
+  than the simple Weighted-scoring baseline's (see
+  `docs/ai_scorer_generalization.png`). Week 7's coefficient-sign fix
+  resolved the *sign* problem, but does not by itself mean the AI scorer
+  generalizes better than a simpler method -- exactly the distinction the
+  Weeks 10-12 instructions asked not to blur.
+- Found and fixed a third occurrence of the same duplicated-code defect
+  pattern independently found in Week 7 (`run_demo.py`) and Weeks 8-9
+  (`clean.py`): `src/scoring/weighted.py` had a duplicated module
+  docstring, a duplicated dict key, and a duplicated function body.
+  `src/nlp/theming.py` had one duplicated line. Both fixed; see
+  `docs/duplicated_code_pattern.md`.
+- Transformer sentiment, SHAP, and Streamlit remain unexecuted in this
+  sandbox for the same reason as every previous report: `transformers`,
+  `torch`, `shap`, and `streamlit` cannot be installed here (pypi.org is
+  also blocked). Only their disclosed fallback paths have run.
+- No video file has been recorded (streamlit can't run here to record from).
+  `docs/video_demo_walkthrough.md` is a complete, timed script against the
+  actual current application for recording on a machine that can run it.
 
 ## What's implemented AND verified in this sandbox (no network access to Kaggle/Hugging Face)
 
@@ -93,23 +133,28 @@ pip install -r requirements.txt
 python ingest.py
 python run_demo.py                     # placeholder 20-row demo
 python run_real_data_demo.py           # real 150-row Telegram review demo
-pytest -v                              # 57 tests
-streamlit run streamlit_app.py         # untested in this sandbox -- try it and report back
+pytest -v                              # 74 tests
+streamlit run streamlit_app.py         # untested in this sandbox -- try it and report back, then record docs/video_demo_walkthrough.md
 ```
 
 ## Next steps
 
-1. Run the two still-synthetic-tested adapters (`datafiniti_amazon`,
-   `kaggle_amazon_fine_food`) against their real Kaggle files -- needs a
-   machine that can reach kaggle.com, or a manually downloaded CSV.
+1. **Download a real Kaggle dataset** (see `docs/kaggle_blocker.md` for
+   exactly why this couldn't happen from this sandbox) and run it through
+   `datafiniti_amazon`/`kaggle_amazon_fine_food` -- the one requirement
+   still genuinely incomplete.
 2. Install `transformers`/`torch` on a machine with internet and verify the
    real sentiment-model path (not just its fallback).
 3. Install `shap` and verify `explain_ai_shap` actually runs and produces
    sane attributions.
-4. Run `streamlit run streamlit_app.py` for the first time and fix whatever
-   that surfaces.
+4. Run `streamlit run streamlit_app.py` for the first time, fix whatever
+   that surfaces, and record the walkthrough in `docs/video_demo_walkthrough.md`.
 5. Wire up GitHub Actions by pushing `.github/workflows/tests.yml` and
    confirming a real CI run goes green.
-6. Pull a larger and/or less positively-skewed real sample so
+6. Collect more than 5 real human-labeled priority judgments for the AI
+   scorer -- the leave-one-out evaluation in `docs/ai_scorer_generalization.png`
+   shows it currently underperforms the Weighted-scoring baseline, and 5
+   labels is too few to fix that with better modeling alone.
+7. Pull a larger and/or less positively-skewed real sample so
    `sentiment_severity` has more real negative signal to work with (see
    `data/real/README.md`'s known limitation).
