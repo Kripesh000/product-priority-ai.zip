@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS raw_feedback (
-    review_id INTEGER PRIMARY KEY,
+    review_id TEXT PRIMARY KEY,
     product_category TEXT,
     review_text TEXT NOT NULL,
     clean_text TEXT NOT NULL,
@@ -156,7 +156,15 @@ def persist_scores(db_path: str, run_id: int, theme_to_feature_id: dict, method:
 
 
 def upsert_raw_feedback(db_path: str, df) -> int:
-    """Idempotent insert: re-running on the same CSV will not duplicate rows."""
+    """
+    Idempotent insert: re-running on the same CSV will not duplicate rows.
+
+    review_id is stored as TEXT (not INTEGER): the placeholder sample uses
+    small integer IDs, but real datasets commonly use string/UUID IDs (e.g.
+    the sealuzh_app_reviews adapter's real Telegram sample). This was a real
+    bug found only once a real external dataset was run through the
+    pipeline for the first time (Weeks 8-9) -- str(...) now accepts both.
+    """
     inserted = 0
     with connect(db_path) as conn:
         for _, row in df.iterrows():
@@ -165,7 +173,7 @@ def upsert_raw_feedback(db_path: str, df) -> int:
                 "(review_id, product_category, review_text, clean_text, ingested_at) "
                 "VALUES (?, ?, ?, ?, ?)",
                 (
-                    int(row["review_id"]),
+                    str(row["review_id"]),
                     row.get("product_category", ""),
                     row["review_text"],
                     row["clean_text"],

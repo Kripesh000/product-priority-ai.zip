@@ -27,6 +27,17 @@ def _fine_food_sample():
     })
 
 
+def _sealuzh_sample():
+    return pd.DataFrame({
+        "id": ["r1", "r2", "r3"],
+        "package_name": ["org.telegram.messenger", "org.telegram.messenger", "org.wikipedia"],
+        "review": ["Crashes on startup now", "", "Dark mode is great, thanks"],
+        "date": ["January 01 2020", "January 02 2020", "January 03 2020"],
+        "star": [1, 4, 5],
+        "version_id": [10, 10, 7],
+    })
+
+
 class TestKaggleAdapter(unittest.TestCase):
     def test_detect_schema_datafiniti(self):
         self.assertEqual(detect_schema(_datafiniti_sample()), "datafiniti_amazon")
@@ -63,6 +74,21 @@ class TestKaggleAdapter(unittest.TestCase):
     def test_unknown_explicit_source_raises(self):
         with self.assertRaises(SchemaValidationError):
             map_dataframe(_fine_food_sample(), source="not_a_real_schema")
+
+    def test_detect_schema_sealuzh(self):
+        self.assertEqual(detect_schema(_sealuzh_sample()), "sealuzh_app_reviews")
+
+    def test_map_sealuzh_normalizes_columns(self):
+        mapped = map_dataframe(_sealuzh_sample())
+        self.assertEqual(list(mapped.columns), NORMALIZED_COLUMNS)
+
+    def test_map_sealuzh_drops_empty_text_rows(self):
+        mapped = map_dataframe(_sealuzh_sample())
+        self.assertEqual(len(mapped), 2)  # the "" review row should be dropped
+
+    def test_map_sealuzh_preserves_package_as_category(self):
+        mapped = map_dataframe(_sealuzh_sample())
+        self.assertIn("org.telegram.messenger", mapped["product_category"].values)
 
 
 if __name__ == "__main__":

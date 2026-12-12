@@ -47,8 +47,18 @@ def _shap_available() -> bool:
 
 
 def explain_ai_perturbation(df: pd.DataFrame, model, row_idx: int) -> List[str]:
-    """Leave-one-feature-out perturbation attribution (dependency-free fallback)."""
-    row = df.loc[row_idx, FEATURE_COLUMNS].copy()
+    """
+    Leave-one-feature-out perturbation attribution (dependency-free fallback).
+
+    row is cast to float explicitly: when every FEATURE_COLUMNS value for
+    this row happens to be a whole number, pandas infers an int64 Series,
+    and assigning a float column mean into it then raises
+    pandas.errors.LossySetitemError under pandas 2.x's stricter dtype
+    rules. This surfaced only once real data (Weeks 8-9) produced a row
+    where that all-integer condition actually occurred -- the 20-row
+    placeholder never happened to trigger it.
+    """
+    row = df.loc[row_idx, FEATURE_COLUMNS].astype(float).copy()
     means = df[FEATURE_COLUMNS].mean()
     base_pred = model.predict([row.values])[0]
 

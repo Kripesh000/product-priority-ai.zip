@@ -4,18 +4,32 @@ be normalized into the same shape ingest.py already expects
 (review_id, review_text, product_category, rating, source) before going
 into raw_feedback.
 
-STATUS (Week 7): this module is implemented and unit-tested against small,
-representative synthetic rows shaped like each real schema below. It has
-NOT been run against an actual downloaded Kaggle file yet -- this dev
-sandbox has no network access to fetch one. That remains the one real
-verification still needed before Milestone 1 can be marked complete:
-downloading a real file and running `map_dataframe` on it end-to-end.
+STATUS (Weeks 8-9 update): `datafiniti_amazon` and `kaggle_amazon_fine_food`
+are still unit-tested against synthetic rows only -- this dev sandbox still
+has no network access to Kaggle or Hugging Face directly (both confirmed
+connection-rejected again this round). However, `sealuzh_app_reviews` BELOW
+has now actually been run end-to-end against a real, publicly downloaded
+dataset: 150 real Google Play reviews of Telegram, sampled from the
+sealuzh/user_quality GitHub repository (Grano et al., "Software Applications
+User Reviews", WAMA 2017 -- the same corpus Hugging Face's `app_reviews`
+dataset is built from), cloned directly via `git clone` from github.com,
+which this sandbox CAN reach even though pypi.org/kaggle.com/
+huggingface.co cannot be reached directly. See `data/real/README.md` for
+exactly how that sample was pulled and `WEEKS_8_9_NOTES.md` for the run
+that proves it. This is the first time in the project a *real* external
+dataset -- not the 20-row placeholder -- has gone through the full
+clean -> cluster -> score -> persist pipeline.
 
 Supported source schemas:
   - "datafiniti_amazon": Datafiniti's "Consumer Reviews of Amazon Products"
-    (columns include `reviews.text`, `reviews.rating`, `name`/`id`)
+    (columns include `reviews.text`, `reviews.rating`, `name`/`id`) --
+    implemented, synthetic-tested only.
   - "kaggle_amazon_fine_food": the classic Amazon review CSV
-    (columns: `Id`, `Text`, `Score`, optionally `ProductId`)
+    (columns: `Id`, `Text`, `Score`, optionally `ProductId`) --
+    implemented, synthetic-tested only.
+  - "sealuzh_app_reviews": real Google Play app reviews, the schema used by
+    the sealuzh/user_quality dataset (columns: `id`, `package_name`,
+    `review`, `star`) -- implemented AND run against 150 real rows.
 
 Adding a new source means adding one entry to SCHEMA_MAP and one adapter
 function -- the rest of the pipeline (cleaning, clustering, scoring) does
@@ -65,9 +79,26 @@ def from_kaggle_amazon_fine_food(df: pd.DataFrame) -> pd.DataFrame:
     return out[NORMALIZED_COLUMNS]
 
 
+def from_sealuzh_app_reviews(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Real Google Play app-review schema (sealuzh/user_quality, Grano et al.
+    2017 -- the same corpus behind Hugging Face's `app_reviews` dataset) ->
+    normalized schema. Columns: id, package_name, review, star.
+    """
+    _require_columns(df, ["id", "package_name", "review", "star"], "sealuzh_app_reviews")
+    out = pd.DataFrame()
+    out["review_id"] = df["id"].astype(str)
+    out["review_text"] = df["review"]
+    out["rating"] = pd.to_numeric(df["star"], errors="coerce")
+    out["product_category"] = df["package_name"]
+    out["source"] = "sealuzh_app_reviews"
+    return out[NORMALIZED_COLUMNS]
+
+
 SCHEMA_MAP: Dict[str, Callable[[pd.DataFrame], pd.DataFrame]] = {
     "datafiniti_amazon": from_datafiniti_amazon,
     "kaggle_amazon_fine_food": from_kaggle_amazon_fine_food,
+    "sealuzh_app_reviews": from_sealuzh_app_reviews,
 }
 
 
@@ -78,9 +109,12 @@ def detect_schema(df: pd.DataFrame) -> str:
         return "datafiniti_amazon"
     if {"Id", "Text", "Score"}.issubset(cols):
         return "kaggle_amazon_fine_food"
+    if {"id", "package_name", "review", "star"}.issubset(cols):
+        return "sealuzh_app_reviews"
     raise SchemaValidationError(
-        "Could not detect a known schema. Known schemas require either "
-        "{'reviews.text', 'reviews.rating'} or {'Id', 'Text', 'Score'}."
+        "Could not detect a known schema. Known schemas require "
+        "{'reviews.text', 'reviews.rating'}, {'Id', 'Text', 'Score'}, or "
+        "{'id', 'package_name', 'review', 'star'}."
     )
 
 

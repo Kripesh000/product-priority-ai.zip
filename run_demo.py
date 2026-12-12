@@ -50,21 +50,33 @@ def build_candidate_features(themed_df: pd.DataFrame) -> pd.DataFrame:
     return summary
 
 
-def main():
-    raw = load_feedback("data/sample/sample_feedback.csv")
+def main(csv_path: str = "data/sample/sample_feedback.csv",
+         db_path: str = "data/product_priority.db",
+         n_clusters: int = 5,
+         run_notes: str = "run_demo.py end-to-end pipeline run"):
+    """
+    Runs the full pipeline against csv_path/db_path. Defaults are the
+    original 20-row placeholder sample and the shared demo database, so
+    `python run_demo.py` with no arguments behaves exactly as before.
+    Pass a different csv_path/db_path (see run_real_data_demo.py) to run
+    the same pipeline against a different, real dataset without touching
+    the placeholder demo's own database.
+    """
+    raw = load_feedback(csv_path)
     cleaned = clean_feedback(raw)
     print(f"[preprocessing] {len(raw)} raw rows -> {len(cleaned)} cleaned rows\n")
 
-    init_db("data/product_priority.db")
-    inserted = upsert_raw_feedback("data/product_priority.db", cleaned)
+    init_db(db_path)
+    inserted = upsert_raw_feedback(db_path, cleaned)
     print(f"[persistence] upserted into SQLite, {inserted} new row(s) this run\n")
 
-    run_id = start_run("data/product_priority.db", notes="run_demo.py end-to-end pipeline run")
+    run_id = start_run(db_path, notes=run_notes)
     print(f"[persistence] started scoring_runs row, run_id={run_id}\n")
 
-    themed = extract_themes(cleaned, n_clusters=5)
+    n_clusters = min(n_clusters, cleaned["clean_text"].nunique())
+    themed = extract_themes(cleaned, n_clusters=n_clusters)
     features = build_candidate_features(themed)
-    persist_clusters("data/product_priority.db", run_id, features)
+    persist_clusters(db_path, run_id, features)
     print(f"[persistence] wrote {len(features)} rows to clusters\n")
 
     print("=== Candidate features ===")
@@ -78,7 +90,7 @@ def main():
     ai_model = train_ai_scorer(merged)
     hybrid_ranked = hybrid_score_features(ai_ranked, alpha=0.5)
 
-    theme_to_feature_id = persist_feature_candidates("data/product_priority.db", run_id, merged)
+    theme_to_feature_id = persist_feature_candidates(db_path, run_id, merged)
     print(f"[persistence] wrote {len(theme_to_feature_id)} rows to feature_candidates\n")
 
     print("\n=== RICE ranking ===")
@@ -105,7 +117,7 @@ def main():
         ("hybrid", hybrid_ranked.merge(ranks[["theme_id", "hybrid_rank"]], on="theme_id"), "hybrid_score", "hybrid_rank"),
     ]
     for method, scored_df, score_col, rank_col in score_specs:
-        persist_scores("data/product_priority.db", run_id, theme_to_feature_id, method, scored_df, score_col, rank_col)
+        persist_scores(db_path, run_id, theme_to_feature_id, method, scored_df, score_col, rank_col)
     print(f"[persistence] wrote scores for 4 methods x {len(theme_to_feature_id)} themes\n")
 
     corr = pairwise_spearman(ranks)
